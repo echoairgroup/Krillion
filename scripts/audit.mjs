@@ -22,7 +22,7 @@ assert.ok((await readFile('about.html','utf8')).includes('independent'));
 const staticPrivacy=await readFile('privacy.html','utf8');
 assert.ok(staticPrivacy.includes('localStorage on this device'));
 assert.ok(!staticPrivacy.includes('Cloudflare D1'));
-assert.equal(UNLIMITED_BANK.length,28);
+assert.equal(UNLIMITED_BANK.length,210);
 for(const path of ['llms.txt','llms-full.txt','pricing.md','models.md','.nojekyll'])await readFile(path);
 const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));assert.equal(config.d1_databases[0].database_id,'00000000-0000-0000-0000-000000000000');assert.ok(!config.account_id);
 console.log(JSON.stringify({ok:true,seo:report,publicConfigSanitized:true}));
