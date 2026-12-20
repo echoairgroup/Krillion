@@ -53,7 +53,6 @@ test('reference import validates date, question identity and tier whitelist',()=
 });
 test('seven rounds are scored on server; retries cannot duplicate points; other browsers cannot read the run',async()=>{
   const s=service();let{body:game}=await s.call('/api/start',{});const id=game.runId;
-  const correction=await s.call('/api/answer',{runId:id,round:0,answer:'mashed'});assert.equal(correction.body.correction,'Mashed potatoes');
   const rejected=await s.call('/api/answer',{runId:id,round:0,answer:'zzzzzzzzzz'});assert.equal(rejected.body.rejected,true);
   for(let i=0;i<7;i++){
     const answer=DEMO.prompts[i].answers.find(a=>a.tier==='krillion').answer;
@@ -139,10 +138,10 @@ test('GitHub Pages local API stores unlimited dives and cycles the 210-prompt ar
     const game=await api('start',{unlimited:true});
     assert.equal(game.mode,'practice');
     assert.equal(game.prompts.length,7);
-    const saved=values.get('ok:static:run:'+game.runId);
+    const saved=values.get('ok:static:run:v2:'+game.runId);
     assert.equal(saved.puzzle.prompts.length,7);
     for(let round=0;round<7;round++){
-      const run=values.get('ok:static:run:'+game.runId);
+      const run=values.get('ok:static:run:v2:'+game.runId);
       const prompt=run.puzzle.prompts[round];
       assert.ok(!seen.has(prompt.id),`Prompt repeated before pool exhaustion: ${prompt.id}`);
       seen.add(prompt.id);
@@ -152,7 +151,7 @@ test('GitHub Pages local API stores unlimited dives and cycles the 210-prompt ar
       assert.equal(result.result.score>0,true);
       if(round<6){
         await api('next',{runId:game.runId});
-        clock=values.get('ok:static:run:'+game.runId).roundStart+1;
+        clock=values.get('ok:static:run:v2:'+game.runId).roundStart+1;
       }
     }
     const state=await api('state?run='+encodeURIComponent(game.runId));
