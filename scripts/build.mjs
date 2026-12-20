@@ -45,8 +45,16 @@ const staticize = html => html
   .replaceAll(SITE.origin + '/about"', SITE.origin + '/about.html"')
   .replaceAll(SITE.origin + '/privacy"', SITE.origin + '/privacy.html"')
   .replaceAll(SITE.origin + '/assets/', SITE.origin + '/public/assets/');
-await writeFile('index.html', staticize(homePage('en', { LOCAL_DEVELOPMENT: 'true', STATIC_GAME: 'true' })));
-await writeFile('about.html', staticize(infoPage('/about')));
+
+const fullHome = homePage('en', { LOCAL_DEVELOPMENT: 'true', STATIC_GAME: 'true' });
+const guideStart = fullHome.indexOf('<details id="guide"');
+const appScriptStart = fullHome.indexOf('<script type="module" src="/app.mjs">');
+const compactGuide = '<details id="guide" class="guide-panel"><summary class="guide-toggle">How to play</summary><div class="guide-sheet"><button class="close" id="close-guide" aria-label="Close guide">×</button><article class="guide-content"><p class="eyebrow">OPENKRILLION · QUICK GUIDE</p><h2>Seven answers. One ocean.</h2><p>Read each prompt, then submit one answer before the 25-second timer ends. Rarer accepted answers earn more points and take your diver deeper.</p><p><strong>Daily:</strong> one seven-question sample dive each New York day. <strong>Unlimited:</strong> play repeatedly; 28 original prompt categories are shuffled into groups of seven, with no repeats until all 28 have been used.</p><p>Unlimited rarity tiers are independently estimated and are not official Krillion player statistics. This is an independent open-source game, not the official Krillion website.</p><p><a href="' + SITE.repository + '" target="_blank" rel="noopener noreferrer">Source code on GitHub ↗</a> · <a href="./privacy.html">Privacy</a> · <a href="./about.html">About</a></p></article></div></details>';
+if (guideStart < 0 || appScriptStart <= guideStart) throw new Error('Could not isolate the expandable guide for the static edition');
+const compactHome = fullHome.slice(0, guideStart) + compactGuide + fullHome.slice(appScriptStart);
+const compactInfo = path => infoPage(path).replace(/<section class="agent-docs"[\s\S]*?<\/section>/, '');
+await writeFile('index.html', staticize(compactHome));
+await writeFile('about.html', staticize(compactInfo('/about')));
 const staticPrivacy = infoPage('/privacy')
   .replace('This independent game can be played without an account. We use a random browser identifier, not a name or email, to resume a dive. This page describes the implemented service.', 'The GitHub Pages edition runs in your browser without an account. A random browser identifier is stored locally so an unfinished dive can be resumed on this device.')
   .replace('Preferences, draft answers and a copy of completed history are stored locally in your browser. The server stores your random identifier, game date, accepted answers, scores and round timing in Cloudflare D1. Clearing browser storage removes the local copy and identifier. There is no cross-device login or account sync.', 'Preferences, draft answers, completed history, game sessions and the random browser identifier are stored in localStorage on this device. The GitHub Pages edition does not send game answers or scores to a game server. Clearing browser storage removes this local data. There is no cross-device login or account sync.')
@@ -54,7 +62,7 @@ const staticPrivacy = infoPage('/privacy')
   .replace('Cloudflare hosts the application and D1 database. R2 stores assets and reference puzzle snapshots. Public reference categories and answer lists may be synchronized from krillion.io. No user answers are sent to that reference service.', 'GitHub Pages serves the static game files. Daily play uses a clearly labelled, independently assembled sample question set. Unlimited play uses the independent 28-prompt bank bundled with this repository.')
   .replace("The essential ok_player cookie is HttpOnly, SameSite=Lax and Secure on HTTPS. It identifies a browser's game history. Third-party analytics may use their own storage and cookies.", 'The GitHub Pages edition does not set a server cookie. A random identifier and game progress are stored in localStorage on this device.')
   .replace('Game records are retained for history and statistics. Rate-limit records are short-lived. For a data request, open a repository issue without posting personal information; arrange private details separately. We do not sell player records. We collect no payment information because checkout is not implemented.', 'Local game records remain in this browser until its site data is cleared. There is no account or cross-device record. We do not sell player records and do not collect payment information.');
-await writeFile('privacy.html', staticize(staticPrivacy));
+await writeFile('privacy.html', staticize(staticPrivacy.replace(/<section class="agent-docs"[\s\S]*?<\/section>/, '')));
 for (const [path, body] of Object.entries(documents())) {
   await writeFile(path.slice(1), body);
 }
