@@ -1,8 +1,8 @@
 import { SITE } from './config.mjs';
 import { documents } from './docs.mjs';
 import { homePage, infoPage } from './html.mjs';
-import { DEMO } from './demo.mjs';
-import { UNLIMITED_BANK } from './unlimited.mjs';
+import { DEMO, UNLIMITED_BANK } from '../public/game-data.mjs';
+
 import { TIERS, normalize, matchAnswer, etDate, resetAt, ROUND_MS, PREVIEW_MS } from '../public/rules.mjs';
 
 const cache = new Map();

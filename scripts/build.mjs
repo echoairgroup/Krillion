@@ -4,7 +4,7 @@ import { shrimp, fish, squid, angler } from './pixel-art.mjs';
 import { siClaude, siPerplexity, siGooglegemini } from 'simple-icons';
 import { documents } from '../src/docs.mjs';
 import { SITE } from '../src/config.mjs';
-import { homePage } from '../src/html.mjs';
+import { homePage, infoPage } from '../src/html.mjs';
 
 await mkdir('public/assets',{recursive:true});
 const sprite=shrimp();
@@ -25,4 +25,43 @@ for(const[path,body]of Object.entries(documents()))await writeFile('docs/generat
 const text=homePage().replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<[^>]+>/g,' '),words=text.match(/[A-Za-z]+(?:[’'-][A-Za-z]+)*/g)||[],count=words.filter(w=>w.toLowerCase()==='krillion').length;
 await writeFile('docs/build-report.json',JSON.stringify({name:SITE.name,words:words.length,krillion:count,density:count/words.length*100,documents:Object.keys(documents()),languages:SITE.languages},null,2)+'\n');
 console.log(`Built original pixel assets, font and five local AI icons. Homepage: ${words.length} words; krillion ${count} (${(100*count/words.length).toFixed(2)}%). Four documents synchronized.`);
+
 if(words.length<=1500||count/words.length<=.03)throw new Error('Homepage word count or keyword density below requested threshold');
+
+// GitHub Pages distribution. The Worker app remains the source of truth; this
+// build emits a browser-only edition that stores guest progress in localStorage.
+const staticize = html => html
+  .replaceAll('href="/style.css"', 'href="./public/style.css"')
+  .replaceAll('src="/app.mjs"', 'src="./public/app.mjs"')
+  .replaceAll('src="/assets/', 'src="./public/assets/')
+  .replaceAll('href="/assets/', 'href="./public/assets/')
+  .replaceAll('href="/privacy"', 'href="./privacy.html"')
+  .replaceAll('href="/about"', 'href="./about.html"')
+  .replaceAll('href="/llms.txt"', 'href="./llms.txt"')
+  .replaceAll('href="/llms-full.txt"', 'href="./llms-full.txt"')
+  .replaceAll('href="/pricing.md"', 'href="./pricing.md"')
+  .replaceAll('href="/models.md"', 'href="./models.md"')
+  .replaceAll('href="/?lang=', 'href="./?lang=')
+  .replaceAll(SITE.origin + '/about"', SITE.origin + '/about.html"')
+  .replaceAll(SITE.origin + '/privacy"', SITE.origin + '/privacy.html"')
+  .replaceAll(SITE.origin + '/assets/', SITE.origin + '/public/assets/');
+await writeFile('index.html', staticize(homePage('en', { LOCAL_DEVELOPMENT: 'true', STATIC_GAME: 'true' })));
+await writeFile('about.html', staticize(infoPage('/about')));
+const staticPrivacy = infoPage('/privacy')
+  .replace('This independent game can be played without an account. We use a random browser identifier, not a name or email, to resume a dive. This page describes the implemented service.', 'The GitHub Pages edition runs in your browser without an account. A random browser identifier is stored locally so an unfinished dive can be resumed on this device.')
+  .replace('Preferences, draft answers and a copy of completed history are stored locally in your browser. The server stores your random identifier, game date, accepted answers, scores and round timing in Cloudflare D1. Clearing browser storage removes the local copy and identifier. There is no cross-device login or account sync.', 'Preferences, draft answers, completed history, game sessions and the random browser identifier are stored in localStorage on this device. The GitHub Pages edition does not send game answers or scores to a game server. Clearing browser storage removes this local data. There is no cross-device login or account sync.')
+  .replace('This site uses Plausible on analytics.howtosurvive.ai, Google Analytics 4 and Microsoft Clarity when their production integrations are enabled. They measure page visits, game events and site usability. Clarity is configured to mask typed input; answer text is not attached to analytics events. Analytics scripts are disabled on localhost and automated test runs.', 'The GitHub Pages edition does not load analytics scripts or send answer text to analytics services.')
+  .replace('Cloudflare hosts the application and D1 database. R2 stores assets and reference puzzle snapshots. Public reference categories and answer lists may be synchronized from krillion.io. No user answers are sent to that reference service.', 'GitHub Pages serves the static game files. Daily play uses a clearly labelled, independently assembled sample question set. Unlimited play uses the independent 28-prompt bank bundled with this repository.')
+  .replace("The essential ok_player cookie is HttpOnly, SameSite=Lax and Secure on HTTPS. It identifies a browser's game history. Third-party analytics may use their own storage and cookies.", 'The GitHub Pages edition does not set a server cookie. A random identifier and game progress are stored in localStorage on this device.')
+  .replace('Game records are retained for history and statistics. Rate-limit records are short-lived. For a data request, open a repository issue without posting personal information; arrange private details separately. We do not sell player records. We collect no payment information because checkout is not implemented.', 'Local game records remain in this browser until its site data is cleared. There is no account or cross-device record. We do not sell player records and do not collect payment information.');
+await writeFile('privacy.html', staticize(staticPrivacy));
+for (const [path, body] of Object.entries(documents())) {
+  await writeFile(path.slice(1), body);
+}
+await writeFile('robots.txt', 'User-agent: *\\nAllow: /\\n');
+await writeFile('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+  ['/', '/about.html', '/privacy.html'].map(path => `<url><loc>${SITE.origin}${path}</loc></url>`).join('') +
+  '</urlset>');
+await writeFile('.nojekyll', '');
+console.log('Generated GitHub Pages browser build: index.html, about.html, privacy.html and public documentation. Unlimited runs locally in the browser; daily mode uses the labelled sample bank.');
+

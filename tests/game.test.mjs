@@ -8,6 +8,8 @@ import { SITE } from '../src/config.mjs';
 import { documents, aiLinks } from '../src/docs.mjs';
 import { etDate, resetAt, normalize, matchAnswer, TIERS } from '../public/rules.mjs';
 import { homePage } from '../src/html.mjs';
+import { createStaticApi } from '../public/static-api.mjs';
+import { UNLIMITED_BANK } from '../public/game-data.mjs';
 
 function database(){
   const db=new DatabaseSync(':memory:');
@@ -120,4 +122,51 @@ test('SSR SEO exposes an expandable guide, correct canonical and no crawler-spec
 });
 test('public docs GET and HEAD are readable UTF-8 and not SPA HTML',async()=>{
   const s=service();for(const path of Object.keys(documents()))for(const method of ['GET','HEAD']){const r=await worker.fetch(new Request('http://localhost:3051'+path,{method}),s.env,{});assert.equal(r.status,200);assert.match(r.headers.get('Content-Type'),/text\/plain; charset=utf-8/);const body=await r.text();if(method==='HEAD')assert.equal(body,'');else{assert.ok(body.startsWith('# OpenKrillion'));assert.ok(!body.includes('<!doctype html>'));}}s.env.DB.close();
+});
+
+
+test('GitHub Pages local API stores unlimited dives and cycles the 28-prompt bank without repeats',async()=>{
+  const values=new Map();let clock=Date.parse('2026-12-20T12:00:00Z'),sequence=0;
+  const api=createStaticApi({
+    read:(key,fallback)=>values.has(key)?structuredClone(values.get(key)):fallback,
+    write:(key,value)=>values.set(key,structuredClone(value)),
+    now:()=>clock,
+    makeId:()=>`local-test-${++sequence}`
+  });
+  const seen=new Set();
+  for(let dive=0;dive<4;dive++){
+    const game=await api('start',{unlimited:true});
+    assert.equal(game.mode,'practice');
+    assert.equal(game.prompts.length,7);
+    const saved=values.get('ok:static:run:'+game.runId);
+    assert.equal(saved.puzzle.prompts.length,7);
+    for(let round=0;round<7;round++){
+      const run=values.get('ok:static:run:'+game.runId);
+      const prompt=run.puzzle.prompts[round];
+      assert.ok(!seen.has(prompt.id),`Prompt repeated before pool exhaustion: ${prompt.id}`);
+      seen.add(prompt.id);
+      clock=run.roundStart+1;
+      const answer=prompt.answers[0].answer;
+      const result=await api('answer',{runId:game.runId,round,answer,confirm:true});
+      assert.equal(result.result.score>0,true);
+      if(round<6){
+        await api('next',{runId:game.runId});
+        clock=values.get('ok:static:run:'+game.runId).roundStart+1;
+      }
+    }
+    const state=await api('state?run='+encodeURIComponent(game.runId));
+    assert.equal(state.completed,true);
+    assert.equal(state.results.length,7);
+    const review=await api('review?run='+encodeURIComponent(game.runId));
+    assert.equal(review.prompts.length,7);
+    assert.equal(review.population,0);
+  }
+  assert.equal(seen.size,28);
+  const fifth=await api('start',{unlimited:true});
+  assert.equal(fifth.prompts.length,7);
+  assert.equal(fifth.mode,'practice');
+  assert.equal(fifth.prompts.every(prompt=>!seen.has(prompt.id)),false);
+  const daily=await api('start',{});
+  assert.equal(daily.mode,'daily');
+  assert.equal((await api('start',{})).runId,daily.runId);
 });

@@ -15,3 +15,20 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check
+      - name: Upload GitHub Pages site
+        uses: actions/upload-artifact@v4
+        with:
+          name: krillion-pages
+          path: |
+            index.html
+            about.html
+            privacy.html
+            llms.txt
+            llms-full.txt
+            pricing.md
+            models.md
+            robots.txt
+            sitemap.xml
+            .nojekyll
+          if-no-files-found: error
+          retention-days: 7
