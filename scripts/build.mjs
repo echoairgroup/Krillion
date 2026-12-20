@@ -52,8 +52,14 @@ const appScriptStart = fullHome.indexOf('<script type="module" src="/app.mjs">')
 const compactGuide = '<details id="guide" class="guide-panel"><summary class="guide-toggle">How to play</summary><div class="guide-sheet"><button class="close" id="close-guide" aria-label="Close guide">×</button><article class="guide-content"><p class="eyebrow">OPENKRILLION · QUICK GUIDE</p><h2>Seven answers. One ocean.</h2><p>Read each prompt, then submit one answer before the 25-second timer ends. Rarer accepted answers earn more points and take your diver deeper.</p><p><strong>Daily:</strong> one seven-question sample dive each New York day. <strong>Unlimited:</strong> play repeatedly; 28 original prompt categories are shuffled into groups of seven, with no repeats until all 28 have been used.</p><p>Unlimited rarity tiers are independently estimated and are not official Krillion player statistics. This is an independent open-source game, not the official Krillion website.</p><p><a href="' + SITE.repository + '" target="_blank" rel="noopener noreferrer">Source code on GitHub ↗</a> · <a href="./privacy.html">Privacy</a> · <a href="./about.html">About</a></p></article></div></details>';
 if (guideStart < 0 || appScriptStart <= guideStart) throw new Error('Could not isolate the expandable guide for the static edition');
 const compactHome = fullHome.slice(0, guideStart) + compactGuide + fullHome.slice(appScriptStart);
-const compactInfo = path => infoPage(path).replace(/<section class="agent-docs"[\s\S]*?<\/section>/, '');
-await writeFile('index.html', staticize(compactHome));
+const compactInfo = path => {
+  let page = infoPage(path).replace(/<section class="agent-docs"[\s\S]*?<\/section>/, '');
+  if (path === '/about') page = page.replace(
+    "When available, published daily categories and prepared answer tiers are synchronized from public reference endpoints, cached in this service's D1 database, and used for local answer validation. Aliases and correction behavior may differ. If synchronization is unavailable, a clearly identified sample daily bank keeps the game playable. Unlimited uses the independent 28-prompt bank. Player distributions are computed from this site's own games.",
+    "The GitHub Pages edition uses a clearly labelled, independently assembled sample bank for Daily mode. Unlimited uses its independent 28-prompt bank with no repeats until all 28 prompt categories have appeared. A separately deployed Worker can synchronize public reference puzzles into D1 when explicitly configured. The static edition has no server-backed player statistics or global leaderboard."
+  );
+  return page;
+};
 await writeFile('about.html', staticize(compactInfo('/about')));
 const staticPrivacy = infoPage('/privacy')
   .replace('This independent game can be played without an account. We use a random browser identifier, not a name or email, to resume a dive. This page describes the implemented service.', 'The GitHub Pages edition runs in your browser without an account. A random browser identifier is stored locally so an unfinished dive can be resumed on this device.')
@@ -62,11 +68,15 @@ const staticPrivacy = infoPage('/privacy')
   .replace('Cloudflare hosts the application and D1 database. R2 stores assets and reference puzzle snapshots. Public reference categories and answer lists may be synchronized from krillion.io. No user answers are sent to that reference service.', 'GitHub Pages serves the static game files. Daily play uses a clearly labelled, independently assembled sample question set. Unlimited play uses the independent 28-prompt bank bundled with this repository.')
   .replace("The essential ok_player cookie is HttpOnly, SameSite=Lax and Secure on HTTPS. It identifies a browser's game history. Third-party analytics may use their own storage and cookies.", 'The GitHub Pages edition does not set a server cookie. A random identifier and game progress are stored in localStorage on this device.')
   .replace('Game records are retained for history and statistics. Rate-limit records are short-lived. For a data request, open a repository issue without posting personal information; arrange private details separately. We do not sell player records. We collect no payment information because checkout is not implemented.', 'Local game records remain in this browser until its site data is cleared. There is no account or cross-device record. We do not sell player records and do not collect payment information.');
-await writeFile('privacy.html', staticize(staticPrivacy.replace(/<section class="agent-docs"[\s\S]*?<\/section>/, '')));
+const pagesPrivacy = staticPrivacy
+  .replace('Daily score comparisons use completed daily games on OpenKrillion. Unlimited scores are excluded. Voluntary ratings and suggestions are saved if submitted; do not include personal information.', 'The GitHub Pages edition has no server-backed comparisons or global player statistics. Optional feedback is stored locally in this browser; do not include personal information.')
+  .replace('<h2>External AI links</h2><p>AI icons open third-party services with a public product question. Opening them shares that question with the selected provider. No game answer, identifier or private history is included.</p>', '');
+await writeFile('privacy.html', staticize(pagesPrivacy.replace(/<section class="agent-docs"[\s\S]*?<\/section>/, '')));
 for (const [path, body] of Object.entries(documents())) {
-  await writeFile(path.slice(1), body);
+  const staticDocument = body.replaceAll(SITE.origin + '/privacy', SITE.origin + '/privacy.html').replaceAll(SITE.origin + '/about', SITE.origin + '/about.html');
+  await writeFile(path.slice(1), staticDocument);
 }
-await writeFile('robots.txt', 'User-agent: *\\nAllow: /\\n');
+await writeFile('robots.txt', 'User-agent: *\nAllow: /\n');
 await writeFile('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
   ['/', '/about.html', '/privacy.html'].map(path => `<url><loc>${SITE.origin}${path}</loc></url>`).join('') +
   '</urlset>');
