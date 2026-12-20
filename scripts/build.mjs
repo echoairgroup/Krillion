@@ -31,6 +31,7 @@ if(words.length<=1500||count/words.length<=.03)throw new Error('Homepage word co
 // GitHub Pages distribution. The Worker app remains the source of truth; this
 // build emits a browser-only edition that stores guest progress in localStorage.
 const staticize = html => html
+  .replaceAll('href="/"', 'href="./"')
   .replaceAll('href="/style.css"', 'href="./public/style.css"')
   .replaceAll('src="/app.mjs"', 'src="./public/app.mjs"')
   .replaceAll('src="/assets/', 'src="./public/assets/')
@@ -52,6 +53,7 @@ const appScriptStart = fullHome.indexOf('<script type="module" src="/app.mjs">')
 const compactGuide = '<details id="guide" class="guide-panel"><summary class="guide-toggle">How to play</summary><div class="guide-sheet"><button class="close" id="close-guide" aria-label="Close guide">×</button><article class="guide-content"><p class="eyebrow">OPENKRILLION · QUICK GUIDE</p><h2>Seven answers. One ocean.</h2><p>Read each prompt, then submit one answer before the 25-second timer ends. Rarer accepted answers earn more points and take your diver deeper.</p><p><strong>Daily:</strong> one seven-question sample dive each New York day. <strong>Unlimited:</strong> play repeatedly; 28 original prompt categories are shuffled into groups of seven, with no repeats until all 28 have been used.</p><p>Unlimited rarity tiers are independently estimated and are not official Krillion player statistics. This is an independent open-source game, not the official Krillion website.</p><p><a href="' + SITE.repository + '" target="_blank" rel="noopener noreferrer">Source code on GitHub ↗</a> · <a href="./privacy.html">Privacy</a> · <a href="./about.html">About</a></p></article></div></details>';
 if (guideStart < 0 || appScriptStart <= guideStart) throw new Error('Could not isolate the expandable guide for the static edition');
 const compactHome = fullHome.slice(0, guideStart) + compactGuide + fullHome.slice(appScriptStart);
+await writeFile('index.html', staticize(compactHome));
 const compactInfo = path => {
   let page = infoPage(path).replace(/<section class="agent-docs"[\s\S]*?<\/section>/, '');
   if (path === '/about') page = page.replace(
