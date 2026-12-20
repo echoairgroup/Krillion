@@ -27,6 +27,7 @@ jobs:
             llms-full.txt
             pricing.md
             models.md
+            DATA_ATTRIBUTION.md
             robots.txt
             sitemap.xml
             .nojekyll
