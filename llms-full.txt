@@ -1,0 +1,76 @@
+# OpenKrillion
+
+> An independent open-source Krillion-inspired daily trivia game. Not affiliated with the original Krillion service.
+
+Canonical: https://echoairgroup.github.io/Krillion/
+Source code (MIT): https://github.com/echoairgroup/Krillion
+
+## Play
+Seven open-answer prompts, a 3-second preview, and 25 seconds per answer. Prepared rarity tiers award 10, 15, 30, 60, 85 or 100 points. Seven answers can total 700 points and 7,000 metres.
+
+Choose Begin Descent, read the category, type an answer, press Enter or Dive, confirm a proposed correction if shown, then continue. After round seven, Surface opens the score report and accepted-answer review.
+
+Daily resets at midnight America/New_York. Unlimited is separate from the daily dive. On GitHub Pages, game sessions, answers, scores, settings and history stay in localStorage on that device; there is no server-backed leaderboard or cross-device sync. A separately deployed Worker can store server-owned runs and compare its own daily players.
+
+## Pages
+- [Play and expandable guide](https://echoairgroup.github.io/Krillion/)
+- [Chinese help and AI questions](https://echoairgroup.github.io/Krillion/?lang=zh)
+- [Privacy](https://echoairgroup.github.io/Krillion/privacy.html)
+- [About](https://echoairgroup.github.io/Krillion/about.html)
+- [Pricing](https://echoairgroup.github.io/Krillion/pricing.md)
+- [Capabilities](https://echoairgroup.github.io/Krillion/models.md)
+- [Full reference](https://echoairgroup.github.io/Krillion/llms-full.txt)
+- [Report a problem](https://github.com/echoairgroup/Krillion/issues)
+
+## Limits
+No generative model, credits, payment flow, themed packs, user login or official affiliation. The public source ships a small independently assembled sample bank. Runtime reference snapshots are separate from the MIT application license.
+
+These documents are rendered from the same public product configuration used by the website. Changes take effect on deployment. External AI links only prefill a public question and may require a provider account; answers and indexing are not guaranteed.
+
+---
+
+# OpenKrillion pricing
+
+Canonical: https://echoairgroup.github.io/Krillion/pricing.md
+
+Current implemented daily and Unlimited games: 0 USD. Free to play.
+
+No checkout, subscription, credit balance, or paid unlock is implemented in this release.
+
+The game has 7 prompts, 25 seconds per answer and a maximum of 700 points. Each point adds 10 metres.
+
+No payment is collected, so no payment refund workflow exists. External AI providers may have their own plans and policies. Third-party hosting costs are not player prices.
+
+Privacy: https://echoairgroup.github.io/Krillion/privacy.html
+Source: https://github.com/echoairgroup/Krillion
+
+---
+
+# OpenKrillion models and game capabilities
+
+Canonical: https://echoairgroup.github.io/Krillion/models.md
+
+No generative AI model is available or called by this game. The models.md filename follows the agent documentation convention; this is a trivia game, not an AI generation workspace.
+
+## Available workflows
+- Daily seven-prompt trivia
+- Unlimited dives with 28 original prompts and no repeats until the pool is exhausted
+- Six rarity tiers
+- Typo correction with confirmation
+- Animated ocean descent
+- Synthesized sound effects
+- Score and depth report
+- Answer review
+- Local history and streaks
+- Independent estimated rarity tiers in Unlimited mode
+- Shareable results
+- Low-power and colorblind modes
+
+Gameplay language: English. Help and AI questions: English and Chinese.
+
+Answers are checked against prepared entries, with normalization, known aliases and conservative typo correction. The GitHub Pages edition performs this check locally in the browser. A separately deployed Worker can synchronize public daily reference snapshots into D1; the static edition instead uses a clearly identified sample daily bank.
+
+No accounts, multiplayer, themed packs, checkout or cross-device account sync is implemented. Unlimited sessions do not change the daily score or streak. Prompts are cycled without repeats until the 28-question pool is exhausted.
+
+Play: https://echoairgroup.github.io/Krillion/
+Pricing: https://echoairgroup.github.io/Krillion/pricing.md
