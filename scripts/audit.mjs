@@ -2,9 +2,10 @@ import { readFile, readdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { homePage } from '../src/html.mjs';
 import { documents, aiLinks } from '../src/docs.mjs';
+import { SITE } from '../src/config.mjs';
 
 const html=homePage();
-assert.ok(html.includes('https://openkrillion.com/'));
+assert.ok(html.includes(SITE.origin+'/'));
 assert.ok(html.includes('AI &amp; Agent Docs'));
 for(const path of Object.keys(documents()))assert.ok(html.includes(`href="${path}"`));
 for(const lang of ['en','zh'])assert.equal(aiLinks(lang).length,5);
