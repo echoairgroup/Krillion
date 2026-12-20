@@ -2,6 +2,7 @@ import { SITE } from './config.mjs';
 import { documents } from './docs.mjs';
 import { homePage, infoPage } from './html.mjs';
 import { DEMO } from './demo.mjs';
+import { UNLIMITED_BANK } from './unlimited.mjs';
 import { TIERS, normalize, matchAnswer, etDate, resetAt, ROUND_MS, PREVIEW_MS } from '../public/rules.mjs';
 
 const cache = new Map();
@@ -45,12 +46,44 @@ async function puzzleFor(env, date) {
 async function saveSample(env, puzzle) {
   if (puzzle.sample) await env.DB.prepare('INSERT OR IGNORE INTO puzzles(date,day_number,source,content) VALUES(?,?,?,?)').bind(puzzle.date, puzzle.dayNumber, puzzle.source, JSON.stringify(puzzle)).run();
 }
+function shuffled(items) {
+  const values = [...items];
+  for (let i = values.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values;
+}
+async function createUnlimitedPuzzle(env, player, date) {
+  const usedRows = (await env.DB.prepare('SELECT prompt_id FROM unlimited_seen WHERE player=?').bind(player).all()).results;
+  const used = new Set(usedRows.map(row => row.prompt_id));
+  let available = UNLIMITED_BANK.filter(prompt => !used.has(prompt.id));
+  // Complete a fresh shuffled cycle before allowing any prompt to repeat.
+  if (available.length < 7) {
+    await env.DB.prepare('DELETE FROM unlimited_seen WHERE player=?').bind(player).run();
+    available = [...UNLIMITED_BANK];
+  }
+  const prompts = shuffled(available).slice(0, 7);
+  return {
+    date,
+    dayNumber: Math.floor((Date.parse(date) - Date.parse('2026-07-16')) / 86400000) + 1,
+    source: 'Original OpenKrillion Unlimited bank; rarity tiers are editorial estimates',
+    prompts,
+  };
+}
+async function puzzleForRun(env, run) {
+  if (run.mode === 'practice') {
+    const saved = await env.DB.prepare('SELECT content FROM run_puzzles WHERE run_id=?').bind(run.id).first();
+    if (saved?.content) return JSON.parse(saved.content);
+  }
+  return puzzleFor(env, run.date);
+}
 function promptDTO(puzzle) {
   return { date: puzzle.date, dayNumber: puzzle.dayNumber, sample: !!puzzle.sample, source: puzzle.source, resetsAt: resetAt(puzzle.date), prompts: puzzle.prompts.map(({ id, text }) => ({ id, text })) };
 }
 async function state(env, run) {
   const results = (await env.DB.prepare('SELECT round,raw_answer AS rawAnswer,answer,tier,score FROM answers WHERE run_id=? ORDER BY round').bind(run.id).all()).results;
-  const puzzle = await puzzleFor(env, run.date);
+  const puzzle = await puzzleForRun(env, run);
   return { ...promptDTO(puzzle), runId: run.id, mode: run.mode, round: run.next_round, roundStart: run.round_start, pausedAt: run.paused_at || null, serverNow: Date.now(), completed: !!run.completed, results, score: results.reduce((s, r) => s + r.score, 0) };
 }
 async function ownRun(env, id, player) {
@@ -76,7 +109,7 @@ async function api(request, env, url) {
   if (request.method === 'GET' && path === '/api/review') {
     const run = await ownRun(env, url.searchParams.get('run'), player);
     if (!run?.completed) return fail('Finish your dive before opening the answer sheet.', 403);
-    const puzzle = await puzzleFor(env, run.date);
+    const puzzle = await puzzleForRun(env, run);
     const population = (await env.DB.prepare("SELECT r.id,SUM(a.score) AS score FROM runs r JOIN answers a ON a.run_id=r.id WHERE r.date=? AND r.mode='daily' AND r.completed=1 GROUP BY r.id").bind(run.date).all()).results;
     const own = await state(env, run);
     const others = population.filter(p => p.id !== run.id);
@@ -91,13 +124,19 @@ async function api(request, env, url) {
   let data; try { const raw = await request.text(); if (raw.length > 8000) return fail('Request is too large.', 413); data = JSON.parse(raw); } catch { return fail('Invalid request.'); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('Invalid request.');
   if (path === '/api/start') {
-    const id = player || crypto.randomUUID(), mode = data.practice === true ? 'practice' : 'daily';
-    const puzzle = await puzzleFor(env, date); await saveSample(env, puzzle);
+    const id = player || crypto.randomUUID(), mode = data.unlimited === true || data.practice === true ? 'practice' : 'daily';
+    const puzzle = mode === 'practice' ? await createUnlimitedPuzzle(env, id, date) : await puzzleFor(env, date);
+    if (mode === 'daily') await saveSample(env, puzzle);
     let run = mode === 'daily' ? await env.DB.prepare("SELECT * FROM runs WHERE player=? AND date=? AND mode='daily'").bind(id, date).first() : null;
     if (!run) {
       const rid = crypto.randomUUID();
       await env.DB.prepare('INSERT OR IGNORE INTO runs(id,player,date,mode,round_start,created_at) VALUES(?,?,?,?,?,?)').bind(rid, id, date, mode, Date.now() + PREVIEW_MS, Date.now()).run();
       run = mode === 'daily' ? await env.DB.prepare("SELECT * FROM runs WHERE player=? AND date=? AND mode='daily'").bind(id,date).first() : await ownRun(env,rid,id);
+      if (mode === 'practice') {
+        const statements = [env.DB.prepare('INSERT INTO run_puzzles(run_id,content) VALUES(?,?)').bind(run.id, JSON.stringify(puzzle))];
+        for (const prompt of puzzle.prompts) statements.push(env.DB.prepare('INSERT OR IGNORE INTO unlimited_seen(player,prompt_id,seen_at) VALUES(?,?,?)').bind(id, prompt.id, Date.now()));
+        await env.DB.batch(statements);
+      }
     }
     return json(await state(env, run), 200, { 'Set-Cookie': `ok_player=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${url.protocol === 'https:' ? '; Secure' : ''}` });
   }
@@ -124,7 +163,7 @@ async function api(request, env, url) {
     if (run.paused_at) return fail('Close the menu to resume your dive.',409);
     if (run.completed || run.round_start === null || data.round !== run.next_round) return json({ state: await state(env, run), alreadyScored: true });
     if (Date.now() < run.round_start && env.LOCAL_DEVELOPMENT !== 'true') return fail('The answer window has not opened yet.',409);
-    const puzzle = await puzzleFor(env,run.date), prompt = puzzle.prompts[run.next_round];
+    const puzzle = await puzzleForRun(env,run), prompt = puzzle.prompts[run.next_round];
     const raw = typeof data.answer === 'string' ? data.answer.trim().slice(0,256) : '';
     const late = Date.now() > run.round_start + ROUND_MS;
     // A small network grace period applies only to the client's timed submission.

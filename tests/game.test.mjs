@@ -13,6 +13,7 @@ function database(){
   const db=new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('../migrations/0001_initial.sql',import.meta.url),'utf8'));
   db.exec(readFileSync(new URL('../migrations/0002_pause.sql',import.meta.url),'utf8'));
+  db.exec(readFileSync(new URL('../migrations/0003_unlimited_packs.sql',import.meta.url),'utf8'));
   const prepare=sql=>({
     bind(...args){
       const s=db.prepare(sql);
@@ -64,6 +65,29 @@ test('seven rounds are scored on server; retries cannot duplicate points; other 
   const csrf=await s.call('/api/start',{}, {Origin:'https://evil.example'});assert.equal(csrf.status,403);
   s.env.DB.close();other.env.DB.close();
 });
+
+test('unlimited dives use seven distinct prompts and exhaust a no-repeat pool before recycling',async()=>{
+  const s=service(),seen=new Set();
+  for(let dive=0;dive<4;dive++){
+    const {body:g}=await s.call('/api/start',{unlimited:true});
+    assert.equal(g.mode,'practice');
+    assert.equal(g.prompts.length,7);
+    assert.match(g.source,/independent rarity estimates/);
+    for(const prompt of g.prompts){
+      assert.ok(!seen.has(prompt.id),`Prompt repeated before the pool was exhausted: ${prompt.id}`);
+      seen.add(prompt.id);
+    }
+    const firstAnswer=g.prompts[0];
+    const accepted=await s.call('/api/answer',{runId:g.runId,round:0,answer:firstAnswer.answers?.[0]?.answer||'not-an-answer',timeout:true});
+    assert.equal(accepted.status,200);
+  }
+  assert.equal(seen.size,28);
+  const recycled=await s.call('/api/start',{unlimited:true});
+  assert.equal(recycled.body.prompts.length,7);
+  assert.equal(recycled.body.mode,'practice');
+  s.env.DB.close();
+});
+
 test('review stays locked, pause is server-side and practice is separate',async()=>{
   const s=service();const{body:g}=await s.call('/api/start',{});
   assert.equal((await s.call('/api/review?run='+g.runId)).status,403);
