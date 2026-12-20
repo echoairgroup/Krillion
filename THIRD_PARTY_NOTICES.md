@@ -5,3 +5,5 @@
 - The pixel ocean, game implementation, synthesized sounds and local character SVGs are independently implemented for OpenKrillion. No proprietary original game JavaScript bundle is distributed.
 - The original game is at https://krillion.io. OpenKrillion is independent and is not affiliated with its creator.
 - Reference puzzle snapshots are optionally retrieved from public original-game endpoints into the operator's database and bucket. They are not bundled into or relicensed by the MIT application code. The runnable repository includes a small independently assembled sample bank.
+
+- Historical prompt and answer samples: adapted from the [Krillion Daily Dive Dataset](https://github.com/StruggleYang/krillion-dataset), maintained by KrillionHQ, licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). See `DATA_ATTRIBUTION.md`; the data was filtered, deduplicated and repackaged. The dataset does not include Too Clever answer samples.

@@ -1,35 +1,43 @@
 # OpenKrillion — Echo Air Group build
 
-An independent Krillion-inspired rare-answer trivia game. This repository contains the MIT-licensed OpenKrillion reconstruction plus an independently written Unlimited prompt bank.
+An independent Krillion-inspired rare-answer trivia game. It uses the MIT-licensed OpenKrillion application plus a separately attributed historical answer archive.
 
 ## Play online
 
 **GitHub Pages:** https://echoairgroup.github.io/Krillion/
 
-The published GitHub Pages edition runs entirely in the browser. It does not need a Cloudflare account, paid database, login, API key or external game server.
+The published edition runs in the browser without a paid server, login or API key. Sessions, answers, scores and no-repeat progress stay in localStorage on that device.
 
-## Game modes
+## Gameplay
 
-- **Daily:** one seven-prompt session per New York calendar day. GitHub Pages uses a clearly labelled, independently assembled sample question set; it does not fetch the original game's private or changing daily data.
-- **Unlimited:** play as many seven-prompt dives as you like. Its independent bank has 28 question categories. Each player gets four full sessions (7 prompts each) without seeing a category twice; the pool is shuffled and recycled after all 28 have been used.
-- **Scoring:** six answer rarity tiers. Unlimited rarity labels and scores are editorial estimates, not official Krillion player statistics.
-- Daily and Unlimited results are stored separately. Unlimited sessions do not affect daily streaks.
+- Seven prompts per dive.
+- A 3-second reading preview, then 25 seconds to answer.
+- Published answer tiers: Plankton (10), Schooler (30), Rare (60), Deep Cut (85), and One in a Krillion (100) points.
+- Every point adds 10 metres. A perfect 700-point dive reaches 7,000 metres.
+- Exact answer matching, aliases where supplied, and conservative typo suggestions.
+- Incorrect answers can be edited and retried while the timer is running.
+- Results include depth, score, each answer's tier, and an expandable accepted-answer sheet.
 
-The game includes a timed answer flow, typo correction, answer validation, animated descent, sound, score report, accepted-answer review, local history, settings and responsive layout.
+The source archive does not publish a Too Clever (15-point) answer list. The scoring model retains the 15-point tier for compatibility, but this build does not invent Too Clever answers.
 
-## GitHub Pages storage and limits
+## Question archive and modes
 
-The static website stores guest sessions, answers, scores, settings, history and the no-repeat prompt list in the visitor's browser using localStorage. Clearing browser site data removes that local information. There are no accounts, cross-device sync, server-side leaderboard or population comparisons in this static edition. Daily mode uses the labelled sample bank.
+The game uses **210 unique prompt sets** selected from the historical Krillion Daily Dive Dataset. The imported archive contains **7,218 sample answer entries** across the five tiers made available in that dataset. It spans historical entries from July through November 2026. Duplicate prompt wording and unsuitable categories/answers have been filtered.
 
-The browser receives the independent question bank as part of the public app, so answer validation is client-side in this static edition. This is suitable for casual play, not a tamper-proof competitive leaderboard.
+- **Daily:** one deterministic seven-prompt rotation per New York calendar day. Everyone using this build gets the same set on that date. These are historical archive prompts, not the original live Krillion Daily Dive.
+- **Unlimited:** play as many seven-prompt sessions as you like. A player sees all 210 prompts once before the pool cycles — 30 complete dives without a repeated prompt.
+- Daily and Unlimited progress are saved separately. Unlimited does not change the daily streak.
 
-## Source and attribution
+The source publishes sample picks (up to 10 answers per tier), not the complete original answer bank. Some accurate answers may therefore still be missing.
 
-This project is independent of and not affiliated with Krillion / krillion.io. It is not the original Krillion source code.
+## Attribution and licenses
 
-The application source and original procedural assets were imported from [VulcanEon/openkrillion.com-service](https://github.com/VulcanEon/openkrillion.com-service), which is licensed under the MIT License. The MIT license and third-party notices are retained in this repository. This build adds its own Unlimited question bank and no-repeat session selection.
+The application code and its procedural assets are MIT-licensed, based on the independent OpenKrillion reconstruction described in `THIRD_PARTY_NOTICES.md`.
 
-Reference daily prompts and answer lists, when synchronization is enabled in a separate Worker deployment, remain subject to their own source terms. No original player distributions or private player records are included.
+The historical prompts and answer samples are adapted from **Krillion Daily Dive Dataset**, maintained by KrillionHQ / StruggleYang, licensed under **Creative Commons Attribution 4.0 International (CC BY 4.0)**:
+https://github.com/StruggleYang/krillion-dataset
+
+The data has been filtered, deduplicated and repackaged for this independent project. Attribution and modification details are in `DATA_ATTRIBUTION.md`. OpenKrillion is not affiliated with or endorsed by Krillion or its creator.
 
 ## Local development
 
@@ -38,16 +46,11 @@ Requirements: Node.js 24+ and npm.
 ```sh
 npm ci
 npm run build
+npm test
 npm run dev
 ```
 
-Open `http://localhost:3051`. Wrangler runs the Worker version with local D1 and R2 emulation. The browser-only GitHub Pages files (`index.html`, `about.html`, `privacy.html` and the public documentation files) are generated by `npm run build`.
-
-To apply the local database migrations before using Worker APIs, run:
-
-```sh
-npm run db:local
-```
+Open `http://localhost:3051`. Wrangler runs the Worker edition with local D1 and R2 emulation. The GitHub Pages build is browser-only.
 
 ## Validation
 
@@ -60,10 +63,4 @@ npm run test:mobile
 npm run test:art
 ```
 
-The test suite covers server-owned scoring, duplicate submission protection, browser ownership, timed rounds, pause/resume, reference validation, Unlimited no-repeat cycling and the GitHub Pages local API.
-
-## Optional Worker deployment
-
-The repository also retains the Cloudflare Worker backend for a server-owned edition. That edition requires a Cloudflare Worker, D1 database and R2 bucket. Configure these using a private `wrangler.production.jsonc` copied from `wrangler.jsonc`, apply migrations and deploy with `npm run deploy`.
-
-The Worker edition can use public daily reference synchronization when explicitly configured. Do not commit credentials, production bindings, API tokens, `.dev.vars`, database dumps or private player data.
+Never commit credentials, production bindings, API tokens, `.dev.vars`, database dumps or private player data.

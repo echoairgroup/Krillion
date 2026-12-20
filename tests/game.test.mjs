@@ -9,7 +9,7 @@ import { documents, aiLinks } from '../src/docs.mjs';
 import { etDate, resetAt, normalize, matchAnswer, TIERS } from '../public/rules.mjs';
 import { homePage } from '../src/html.mjs';
 import { createStaticApi } from '../public/static-api.mjs';
-import { UNLIMITED_BANK } from '../public/game-data.mjs';
+import { UNLIMITED_BANK, dailyPuzzleFor } from '../public/game-data.mjs';
 
 function database(){
   const db=new DatabaseSync(':memory:');
@@ -37,12 +37,13 @@ test('New York reset follows DST rather than device midnight',()=>{
   assert.equal(new Date(resetAt('2026-10-17')).toISOString(),'2026-10-18T04:00:00.000Z');
   assert.equal(new Date(resetAt('2026-12-17')).toISOString(),'2026-12-18T05:00:00.000Z');
 });
-test('answer matching normalizes accents, uses known aliases and avoids short fuzzy guesses',()=>{
+test('answer matching normalizes accents, uses supplied aliases and avoids short fuzzy guesses',()=>{
+  const answers=[{answer:'Mashed potatoes',tier:'plankton',aliases:['mashed']},{answer:'Yttrium',tier:'deepcut',aliases:[]},{answer:'São Tomé and Príncipe',tier:'rare',aliases:['Sao Tome and Principe']}];
   assert.equal(normalize('São Tomé & Príncipe'),'saotomeandprincipe');
-  assert.equal(matchAnswer('mashed',DEMO.prompts[0].answers).answer,'Mashed potatoes');
-  assert.equal(matchAnswer('Yttrum',DEMO.prompts[3].answers).correction,true);
-  assert.equal(matchAnswer('xyz',DEMO.prompts[3].answers),null);
-  assert.equal(matchAnswer('zzzzzzzzzz',DEMO.prompts[0].answers),null);
+  assert.equal(matchAnswer('mashed',answers).answer,'Mashed potatoes');
+  assert.equal(matchAnswer('Yttrum',answers).correction,true);
+  assert.equal(matchAnswer('xyz',answers),null);
+  assert.equal(matchAnswer('zzzzzzzzzz',answers),null);
 });
 test('reference import validates date, question identity and tier whitelist',()=>{
   const date='2026-10-17';const today={date,dayNumber:94,prompts:DEMO.prompts.map(({id,text})=>({id,text}))},reveal={date,prompts:structuredClone(DEMO.prompts)};
@@ -70,11 +71,11 @@ test('seven rounds are scored on server; retries cannot duplicate points; other 
 
 test('unlimited dives use seven distinct prompts and exhaust a no-repeat pool before recycling',async()=>{
   const s=service(),seen=new Set();
-  for(let dive=0;dive<4;dive++){
+  for(let dive=0;dive<30;dive++){
     const {body:g}=await s.call('/api/start',{unlimited:true});
     assert.equal(g.mode,'practice');
     assert.equal(g.prompts.length,7);
-    assert.match(g.source,/editorial estimates/);
+    assert.match(g.source,/CC BY 4.0/);
     for(const prompt of g.prompts){
       assert.ok(!seen.has(prompt.id),`Prompt repeated before the pool was exhausted: ${prompt.id}`);
       seen.add(prompt.id);
@@ -83,7 +84,7 @@ test('unlimited dives use seven distinct prompts and exhaust a no-repeat pool be
     const accepted=await s.call('/api/answer',{runId:g.runId,round:0,answer:firstAnswer.answers?.[0]?.answer||'not-an-answer',timeout:true});
     assert.equal(accepted.status,200);
   }
-  assert.equal(seen.size,28);
+  assert.equal(seen.size,210);
   const recycled=await s.call('/api/start',{unlimited:true});
   assert.equal(recycled.body.prompts.length,7);
   assert.equal(recycled.body.mode,'practice');
@@ -125,7 +126,7 @@ test('public docs GET and HEAD are readable UTF-8 and not SPA HTML',async()=>{
 });
 
 
-test('GitHub Pages local API stores unlimited dives and cycles the 28-prompt bank without repeats',async()=>{
+test('GitHub Pages local API stores unlimited dives and cycles the 210-prompt archive without repeats',async()=>{
   const values=new Map();let clock=Date.parse('2026-12-20T12:00:00Z'),sequence=0;
   const api=createStaticApi({
     read:(key,fallback)=>values.has(key)?structuredClone(values.get(key)):fallback,
@@ -134,7 +135,7 @@ test('GitHub Pages local API stores unlimited dives and cycles the 28-prompt ban
     makeId:()=>`local-test-${++sequence}`
   });
   const seen=new Set();
-  for(let dive=0;dive<4;dive++){
+  for(let dive=0;dive<30;dive++){
     const game=await api('start',{unlimited:true});
     assert.equal(game.mode,'practice');
     assert.equal(game.prompts.length,7);
@@ -161,12 +162,26 @@ test('GitHub Pages local API stores unlimited dives and cycles the 28-prompt ban
     assert.equal(review.prompts.length,7);
     assert.equal(review.population,0);
   }
-  assert.equal(seen.size,28);
-  const fifth=await api('start',{unlimited:true});
-  assert.equal(fifth.prompts.length,7);
-  assert.equal(fifth.mode,'practice');
-  assert.equal(fifth.prompts.every(prompt=>!seen.has(prompt.id)),false);
+  assert.equal(seen.size,210);
+  const nextCycle=await api('start',{unlimited:true});
+  assert.equal(nextCycle.prompts.length,7);
+  assert.equal(nextCycle.mode,'practice');
+  assert.equal(nextCycle.prompts.every(prompt=>!seen.has(prompt.id)),false);
   const daily=await api('start',{});
   assert.equal(daily.mode,'daily');
   assert.equal((await api('start',{})).runId,daily.runId);
+});
+
+
+test('archive bank has 210 unique prompts and daily rotation is deterministic',()=>{
+  assert.equal(UNLIMITED_BANK.length,210);
+  assert.equal(new Set(UNLIMITED_BANK.map(p=>p.id)).size,210);
+  assert.ok(UNLIMITED_BANK.every(p=>p.answers.some(a=>a.tier==='krillion')));
+  assert.ok(UNLIMITED_BANK.every(p=>new Set(p.answers.map(a=>a.tier)).size>=4));
+  const a=dailyPuzzleFor('2026-12-20'),b=dailyPuzzleFor('2026-12-20'),c=dailyPuzzleFor('2026-12-21');
+  assert.equal(a.prompts.length,7);
+  assert.deepEqual(a.prompts.map(p=>p.id),b.prompts.map(p=>p.id));
+  assert.equal(new Set(a.prompts.map(p=>p.id)).size,7);
+  assert.notDeepEqual(a.prompts.map(p=>p.id),c.prompts.map(p=>p.id));
+  assert.match(a.source,/CC BY 4.0/);
 });

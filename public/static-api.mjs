@@ -1,4 +1,4 @@
-import { DEMO, UNLIMITED_BANK } from './game-data.mjs';
+import { UNLIMITED_BANK, dailyPuzzleFor } from './game-data.mjs';
 import { TIERS, PREVIEW_MS, ROUND_MS, etDate, resetAt, matchAnswer } from './rules.mjs';
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -18,8 +18,8 @@ export function createStaticApi({ read, write, now = () => Date.now(), makeId = 
     if (!id) { id = makeId(); write('ok:static:player', id); }
     return id;
   };
-  const loadRun = id => id ? read('ok:static:run:' + id, null) : null;
-  const saveRun = run => { write('ok:static:run:' + run.id, run); return run; };
+  const loadRun = id => id ? read('ok:static:run:v2:' + id, null) : null;
+  const saveRun = run => { write('ok:static:run:v2:' + run.id, run); return run; };
   const toState = run => ({
     date: run.date,
     dayNumber: run.dayNumber,
@@ -40,7 +40,7 @@ export function createStaticApi({ read, write, now = () => Date.now(), makeId = 
   const createRun = (mode, date) => {
     let puzzle;
     if (mode === 'practice') {
-      let seen = read('ok:unlimited:seen', []);
+      let seen = read('ok:unlimited:v2:seen', []);
       if (!Array.isArray(seen)) seen = [];
       let available = UNLIMITED_BANK.filter(prompt => !seen.includes(prompt.id));
       if (available.length < 7) {
@@ -49,21 +49,15 @@ export function createStaticApi({ read, write, now = () => Date.now(), makeId = 
       }
       const prompts = shuffle(available).slice(0, 7);
       seen = [...new Set([...seen, ...prompts.map(prompt => prompt.id)])];
-      write('ok:unlimited:seen', seen);
+      write('ok:unlimited:v2:seen', seen);
       puzzle = {
         date,
         dayNumber: dayNumber(date),
-        source: 'Original OpenKrillion Unlimited bank; rarity tiers are editorial estimates',
+        source: 'CC BY 4.0 historical answer archive; 210-prompt no-repeat pool',
         prompts: clone(prompts)
       };
     } else {
-      puzzle = {
-        ...clone(DEMO),
-        date,
-        dayNumber: dayNumber(date),
-        source: 'Independently assembled OpenKrillion sample bank',
-        sample: true
-      };
+      puzzle = clone(dailyPuzzleFor(date));
     }
     const run = {
       id: makeId(),
@@ -79,7 +73,7 @@ export function createStaticApi({ read, write, now = () => Date.now(), makeId = 
       results: []
     };
     saveRun(run);
-    if (mode === 'daily') write('ok:static:daily:' + date, run.id);
+    if (mode === 'daily') write('ok:static:daily:v2:' + date, run.id);
     return run;
   };
   const getReview = run => ({
@@ -101,13 +95,14 @@ export function createStaticApi({ read, write, now = () => Date.now(), makeId = 
     const date = etDate(now());
 
     if (endpoint === 'today' && data === undefined) {
+      const puzzle = dailyPuzzleFor(date);
       return {
         date,
-        dayNumber: dayNumber(date),
+        dayNumber: puzzle.dayNumber,
         sample: true,
-        source: 'Independently assembled OpenKrillion sample bank',
+        source: puzzle.source,
         resetsAt: resetAt(date),
-        prompts: DEMO.prompts.map(({ id, text }) => ({ id, text }))
+        prompts: puzzle.prompts.map(({ id, text }) => ({ id, text }))
       };
     }
     if (endpoint === 'state' && data === undefined) {
@@ -126,7 +121,7 @@ export function createStaticApi({ read, write, now = () => Date.now(), makeId = 
     if (endpoint === 'start') {
       const mode = data.unlimited === true || data.practice === true ? 'practice' : 'daily';
       if (mode === 'daily') {
-        const existing = loadRun(read('ok:static:daily:' + date, null));
+        const existing = loadRun(read('ok:static:daily:v2:' + date, null));
         if (existing && existing.player === player()) return toState(existing);
       }
       return toState(createRun(mode, date));
